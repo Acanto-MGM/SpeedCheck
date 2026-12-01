@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Velocímetro GPS</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f5f5;--fg:#111;--muted:#666;--accent:#e63946}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111;--fg:#f5f5f5;--muted:#999;--accent:#ff5d68}}
+:root[data-theme="dark"]{--bg:#111;--fg:#f5f5f5;--muted:#999;--accent:#ff5d68}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px}
+#speed{font-size:clamp(96px,30vw,180px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#unit{font-size:20px;color:var(--muted)}
+#status{min-height:1.4em;color:var(--muted);font-size:15px}
+#max{color:var(--muted);font-size:16px}
+button{margin-top:8px;padding:14px 36px;font-size:18px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="speed">--</div>
+<div id="unit">km/h</div>
+<div id="status">Toque em Iniciar</div>
+<div id="max">Máxima: 0 km/h</div>
+<button id="btn">Iniciar</button>
+<script>
+let maxKmh = 0;
+let watchId = null;
+const $ = id => document.getElementById(id);
+
+function start() {
+  if (!navigator.geolocation) {
+    $('status').textContent = 'GPS não disponível neste navegador.';
+    return;
+  }
+  $('btn').textContent = 'Parar';
+  $('status').textContent = 'Procurando sinal GPS...';
+  watchId = navigator.geolocation.watchPosition(
+    pos => {
+      const s = pos.coords.speed; // metros por segundo, pode ser null
+      if (s === null || isNaN(s)) {
+        $('speed').textContent = '0';
+        $('status').textContent = 'Sem movimento detectado';
+        return;
+      }
+      const kmh = Math.max(0, s * 3.6);
+      maxKmh = Math.max(maxKmh, kmh);
+      $('speed').textContent = Math.round(kmh);
+      $('max').textContent = 'Máxima: ' + Math.round(maxKmh) + ' km/h';
+      $('status').textContent = 'Precisão ±' + Math.round(pos.coords.accuracy) + ' m';
+    },
+    err => {
+      watchId = null;
+      $('btn').textContent = 'Tentar novamente';
+      if (err.code === 1) {
+        $('status').textContent = 'Permissão negada. Toque no cadeado ou nos três pontos ao lado do endereço, depois em Configurações do site > Localização > Permitir. Recarregue a página e toque em Tentar novamente.';
+      } else {
+        $('status').textContent = 'Sinal GPS indisponível. Verifique se a localização do aparelho está ligada e tente de novo.';
+      }
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+  );
+}
+
+function stop() {
+  navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  $('btn').textContent = 'Iniciar';
+  $('status').textContent = 'Parado';
+}
+
+$('btn').onclick = () => (watchId === null ? start() : stop());
+</script>
+</body>
+</html>
