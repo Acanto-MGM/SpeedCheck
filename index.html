@@ -15,6 +15,7 @@ body{box-sizing:border-box;min-height:100vh;background:var(--bg);color:var(--fg)
 #status{min-height:1.4em;color:var(--muted);font-size:15px}
 #max{color:var(--muted);font-size:16px}
 button{margin-top:8px;padding:14px 36px;font-size:18px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+#fs{background:transparent;color:var(--muted);border:1px solid var(--muted);padding:8px 20px;font-size:15px}
 @media (orientation:landscape) and (max-height:500px){
   body{gap:4px;padding:8px 16px}
   #speed{font-size:min(34vh,40vw)}
@@ -22,6 +23,7 @@ button{margin-top:8px;padding:14px 36px;font-size:18px;border:0;border-radius:99
   #status{font-size:13px}
   #max{font-size:14px}
   button{margin-top:2px;padding:10px 28px;font-size:16px}
+  #fs{padding:6px 16px;font-size:13px}
 }
 </style>
 </head>
@@ -31,10 +33,31 @@ button{margin-top:8px;padding:14px 36px;font-size:18px;border:0;border-radius:99
 <div id="status">Toque em Iniciar</div>
 <div id="max">Máxima: 0 km/h</div>
 <button id="btn">Iniciar</button>
+<button id="fs">Tela cheia</button>
 <script>
 let maxKmh = 0;
 let watchId = null;
+let wakeLock = null;
 const $ = id => document.getElementById(id);
+
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  } catch (e) {}
+}
+
+function releaseAwake() {
+  if (wakeLock) {
+    wakeLock.release();
+    wakeLock = null;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && watchId !== null) keepAwake();
+});
 
 function start() {
   if (!navigator.geolocation) {
@@ -42,6 +65,7 @@ function start() {
     return;
   }
   $('btn').textContent = 'Parar';
+  keepAwake();
   $('status').textContent = 'Procurando sinal GPS...';
   watchId = navigator.geolocation.watchPosition(
     pos => {
@@ -59,6 +83,7 @@ function start() {
     },
     err => {
       watchId = null;
+      releaseAwake();
       $('btn').textContent = 'Tentar novamente';
       if (err.code === 1) {
         $('status').textContent = 'Permissão negada. Toque no cadeado ou nos três pontos ao lado do endereço, depois em Configurações do site > Localização > Permitir. Recarregue a página e toque em Tentar novamente.';
@@ -73,11 +98,22 @@ function start() {
 function stop() {
   navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  releaseAwake();
   $('btn').textContent = 'Iniciar';
   $('status').textContent = 'Parado';
 }
 
 $('btn').onclick = () => (watchId === null ? start() : stop());
+
+$('fs').onclick = () => {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    document.documentElement.requestFullscreen().catch(() => {
+      $('status').textContent = 'Tela cheia não disponível neste navegador.';
+    });
+  }
+};
 </script>
 </body>
 </html>
